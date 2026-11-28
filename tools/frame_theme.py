@@ -284,12 +284,19 @@ def apply_home_rating_slots(xml):
     )
     has_key = "!String.IsEmpty(Skin.String(valid_api_key))"
     slots = ET.SubElement(root, "include", {"name": "FrameRatings"})
-    for name, value in {"width": "1100", "slot": "138", "gap": "12", "badge": "55",
-                        "offset": "64", "font": "FrameTab"}.items():
+    for name, value in {"width": "1100", "slot": "124", "gap": "14", "badge": "42",
+                        "offset": "50", "font": "FrameTab"}.items():
         ET.SubElement(slots, "param", {"name": name}).text = value
     rail = ET.SubElement(ET.SubElement(slots, "definition"), "control", {"type": "grouplist"})
     set_fields(rail, {"orientation": "horizontal", "width": "$PARAM[width]", "height": "44",
                       "itemgap": "$PARAM[gap]", "align": "left"})
+    search_slots = ET.SubElement(root, "include", {"name": "FrameSearchRatings"})
+    search_rails = []
+    for y in (0, 44):
+        search_rail = deepcopy(rail)
+        set_fields(search_rail, {"top": str(y), "width": "505", "itemgap": "7"})
+        search_slots.append(search_rail)
+        search_rails.append(search_rail)
     for slot in range(1, 7):
         label = ET.SubElement(root, "variable", {"name": f"FrameRating{slot}Value"})
         icon = ET.SubElement(root, "variable", {"name": f"FrameRating{slot}Image"})
@@ -313,7 +320,7 @@ def apply_home_rating_slots(xml):
             resolved.append(f"[{test}]")
             ET.SubElement(label, "value", {"condition": test}).text = value.text
         pending = f"{has_key} + !$EXP[FrameRatingCurrent] + [$EXP[isMovie] | $EXP[isTVShow]]"
-        ET.SubElement(label, "value", {"condition": pending}).text = "…"
+        ET.SubElement(label, "value", {"condition": pending}).text = "◌"
         resolved.append(f"[{pending}]")
         cell = ET.SubElement(rail, "control", {"type": "group", "id": str(8960 + slot)})
         enabled = f"{has_key} + !String.IsEmpty(Skin.String(RatingSlot{slot})) + !String.IsEqual(Skin.String(RatingSlot{slot}),none)"
@@ -326,6 +333,11 @@ def apply_home_rating_slots(xml):
         number = ET.SubElement(cell, "control", {"type": "label", "id": str(8990 + slot)})
         set_fields(number, {"left": "$PARAM[offset]", "right": "0", "height": "42", "aligny": "center",
                             "font": "$PARAM[font]", "label": f"$VAR[FrameRating{slot}Value]", "textcolor": "unfocused_text"})
+        search_cell = deepcopy(cell)
+        set_fields(search_cell, {"width": "115"})
+        set_fields(search_cell.find("control[@type='image']"), {"width": "34"})
+        set_fields(search_cell.find("control[@type='label']"), {"left": "40", "font": "FrameTVLabel"})
+        search_rails[(slot - 1) // 4].append(search_cell)
     write_xml(tree, path)
 
 
@@ -365,6 +377,19 @@ def apply_search(xml):
     content.insert(list(content).index(results_group), chrome)
     details = ET.SubElement(content, "include")
     details.text = "FrameSearchDetails"
+
+    toolbar = find_control(root, 700)
+    toolbar_group = next(group for group in root.iter("control") if toolbar in group)
+    toolbar_group.remove(toolbar_group.find("control[@type='label']"))
+    set_fields(toolbar_group, {"left": "72", "top": "82", "width": "437", "height": "117"})
+    set_fields(toolbar, {"itemgap": "8", "width": "437", "height": "110"})
+    for item, (label, icon) in zip(toolbar.findall("include[@content='IconButton']"), (
+        (31995, "provider"), (137, "search"), (31996, None), (31997, "clear"), (31994, None),
+    ), strict=True):
+        item.set("content", "FrameSidebarShortcut")
+        ET.SubElement(item, "param", {"name": "label", "value": f"$LOCALIZE[{label}]"})
+        if icon:
+            item.find("param[@name='icon']").set("value", f"frame/sidebar-{icon}.png")
 
     history = find_control(root, 9000)
     set_fields(history, {"top": "300", "width": "555", "scrolltime": "175"})
@@ -731,7 +756,7 @@ def write_focus_glow(skin, name, width, height):
             if -2.5 <= distance <= 1.25:
                 alpha = 255
             elif 1.25 < distance < 6:
-                alpha = round(148 * ((6 - distance) / 4.75) ** 1.4)
+                alpha = round(195 * ((6 - distance) / 4.75) ** 1.15)
             else:
                 alpha = round(max(0, 1 - abs(distance + 2.5)) * 220)
             rows.extend((255, 255, 255, alpha))
@@ -739,7 +764,7 @@ def write_focus_glow(skin, name, width, height):
 
 
 def write_sidebar_icons(media):
-    for name in ("search", "settings", "power"):
+    for name in ("search", "settings", "power", "provider", "clear"):
         rows = bytearray()
         for y in range(48):
             rows.append(0)
@@ -752,6 +777,17 @@ def write_sidebar_icons(media):
                 elif name == "settings":
                     distance = min(abs(math.hypot(X, Y) - 6),
                                    abs(math.hypot(X, Y) - 15 - 2.5 * max(0, math.cos(8 * math.atan2(Y, X)))))
+                elif name == "provider":
+                    pos = (Y + 6) if Y < 0 else (Y - 6)
+                    line = abs(pos) if abs(X) <= 13 else 9
+                    tip = abs((X if Y < 0 else -X) - 15 + abs(pos)) / math.sqrt(2)
+                    distance = min(line, tip if abs(pos) <= 7 else 9)
+                elif name == "clear":
+                    body = min(abs(abs(X) - 10) if -6 < Y < 13 else 9,
+                               abs(Y - 13) if abs(X) < 11 else 9)
+                    lid = abs(Y + 8) if abs(X) < 15 else 9
+                    handle = abs(Y + 13) if abs(X) < 5 else 9
+                    distance = min(body, lid, handle)
                 else:
                     rim = abs(math.hypot(X, Y - 2) - 13) if Y > -5 or abs(X) > 7 else 9
                     distance = min(rim, abs(X) if -17 < Y < 0 else 9)
@@ -1010,7 +1046,8 @@ def apply_theme(skin, theme_source):
     strings = skin / "language/resource.language.en_gb/strings.po"
     with strings.open("a", encoding="utf-8") as translations:
         for key, label in ((31990, "Recently released digitally"), (31991, "Digital release scheduled"),
-                           (31992, "Available digitally"), (31993, "Updates"), (31994, "Fullscreen")):
+                           (31992, "Available digitally"), (31993, "Updates"), (31994, "Fullscreen"),
+                           (31995, "Provider"), (31996, "Trakt"), (31997, "Clear")):
             translations.write(f'\nmsgctxt "#{key}"\nmsgid "{label}"\nmsgstr ""\n')
     apply_typography(xml)
     apply_home(xml)

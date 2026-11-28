@@ -16,7 +16,7 @@ from frame_theme import apply_theme
 ROOT = Path(__file__).resolve().parents[1]
 THEME_SOURCE = ROOT / "tools/frame-theme/Includes_FrameTheme.xml"
 SKIN_ID = "skin.frame"
-SKIN_VERSION = "0.1.72"
+SKIN_VERSION = "0.1.73"
 HELPER_VERSION = "0.0.60"
 HELPER_ID = "script.frame.nimbus"
 ADDONS = (
@@ -170,6 +170,7 @@ def package_addon(archive, root, output, addon_id, name):
         raise RuntimeError(f"{SKIN_ID} must depend on {HELPER_ID}")
     if addon_id == SKIN_ID:
         manifest.attrib["version"] = SKIN_VERSION
+        manifest.set("provider-name", "Sumit T. · based on Nimbus by Ivar Brandt")
         manifest.find(f"./requires/import[@addon='{HELPER_ID}']").set("version", HELPER_VERSION)
         ET.ElementTree(manifest).write(manifest_path, encoding="utf-8", xml_declaration=True)
         patch_nimbus_timer_start_conditions(root)
