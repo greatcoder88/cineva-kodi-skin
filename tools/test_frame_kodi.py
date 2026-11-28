@@ -23,7 +23,7 @@ ARTIFACTS = ROOT / "artifacts/frame-gui"
 MOVIES = "plugin://plugin.video.pov/?action=movies"
 SHOWS = "plugin://plugin.video.pov/?action=tvshows"
 PLAYBACK_FIXTURE = PROFILE / "userdata/frame-playback.mkv"
-BASELINE = "64a5cfde681b8bec71309e78283e44a6b57ce1c7"
+BASELINE = "e35a2b77634b9fa3064c807cb4ad402c414c057c"
 METRICS = {}
 DEPENDENCIES = {
     "certifi": "2023.5.7",
@@ -266,7 +266,7 @@ def focused_card(container, prefix):
     return rpc("XBMC.GetInfoLabels", labels=[field])[field].startswith(prefix)
 
 
-def verify_home(has_track_picker, redesigned, polished):
+def verify_home(has_track_picker, redesigned, polished, loading_marker):
     wait_for("Kodi JSON-RPC is ready", lambda: rpc("JSONRPC.Ping") == "pong", timeout=100)
     for name in DEPENDENCIES:
         rpc("Addons.SetAddonEnabled", addonid=f"script.module.{name}", enabled=True)
@@ -347,7 +347,7 @@ def verify_home(has_track_picker, redesigned, polished):
             rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=begin_ratings", media="files")
             wait_for("Pending Rotten Tomatoes rating shows its static marker",
                      lambda: rpc("XBMC.GetInfoBooleans", booleans=[rt_badge])[rt_badge]
-                     and rpc("XBMC.GetInfoLabels", labels=[missing_rt])[missing_rt] == "◌")
+                     and rpc("XBMC.GetInfoLabels", labels=[missing_rt])[missing_rt] == loading_marker)
         rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=hold_ratings", media="files")
         if redesigned:
             if polished:
@@ -562,7 +562,7 @@ def verify_playback_osd(has_track_picker):
 
 
 
-def run_gui(packages, has_track_picker=True, redesigned=True, polished=True):
+def run_gui(packages, has_track_picker=True, redesigned=True, polished=True, loading_marker="◌"):
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     stage_profile(packages)
     trace_library = ARTIFACTS / "frame-swap-trace.so"
@@ -575,7 +575,7 @@ def run_gui(packages, has_track_picker=True, redesigned=True, polished=True):
                                  "tv.kodi.Kodi//beta", "--standalone", "--windowing=x11"],
                                 stdout=console, stderr=subprocess.STDOUT)
         try:
-            verify_home(has_track_picker, redesigned, polished)
+            verify_home(has_track_picker, redesigned, polished, loading_marker)
             verify_search_and_settings(redesigned, polished)
             measure_addon_browser()
             verify_source_picker()
@@ -617,9 +617,9 @@ def main():
         packages = baseline / "packages"
         subprocess.run(["python3", str(baseline / "tools/build_frame.py"), "--output", str(packages)], check=True)
         shutil.move(PROFILE, baseline / "candidate-profile")
-        ARTIFACTS = ARTIFACTS / "baseline-0.1.70"
+        ARTIFACTS = ARTIFACTS / "baseline-0.1.72"
         METRICS.clear()
-        run_gui(packages, polished=False)
+        run_gui(packages, loading_marker="…")
 
 
 if __name__ == "__main__":
