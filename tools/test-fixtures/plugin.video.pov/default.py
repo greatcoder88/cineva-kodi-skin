@@ -145,7 +145,9 @@ def main():
         item.getVideoInfoTag().setRating(9.0 if title == "The Dark Knight" else 8.4, 1200, "imdb", True)
         # Exercise both supported Rotten Tomatoes paths with deterministic fixture data.
         item.getVideoInfoTag().setRating(9.2, 1800, "tomatometerallcritics", False)
-        if title in TOMATO_PERCENT:
+        if action == "tmdb_movies_search":
+            item.setProperty("Rating.tomatoes.Percent", "100")
+        elif title in TOMATO_PERCENT:
             item.setProperty("Rating.tomatoes.Percent", TOMATO_PERCENT[title])
         # Keep poster art portrait and thumb/fanart landscape, matching common
         # provider metadata. This catches skins that accidentally use thumb as a poster.

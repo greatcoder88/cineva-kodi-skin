@@ -345,9 +345,9 @@ def verify_home(has_track_picker, redesigned, polished):
         missing_rt, rt_badge = "Control.GetLabel(8992)", "Control.IsVisible(8972)"
         if polished:
             rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=begin_ratings", media="files")
-            wait_for("Pending Rotten Tomatoes rating shows an ellipsis",
+            wait_for("Pending Rotten Tomatoes rating shows its static marker",
                      lambda: rpc("XBMC.GetInfoBooleans", booleans=[rt_badge])[rt_badge]
-                     and rpc("XBMC.GetInfoLabels", labels=[missing_rt])[missing_rt] == "…")
+                     and rpc("XBMC.GetInfoLabels", labels=[missing_rt])[missing_rt] == "◌")
         rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=hold_ratings", media="files")
         if redesigned:
             if polished:
@@ -450,6 +450,9 @@ def verify_search_and_settings(redesigned, polished):
             rating = "Control.GetLabel(8991)"
             wait_for("Search details show the focused movie's IMDb rating",
                      lambda: rpc("XBMC.GetInfoLabels", labels=[rating])[rating] in {"9", "9.0"})
+            percentage = "Control.GetLabel(8992)"
+            wait_for("Search returns a full three-digit Rotten Tomatoes percentage",
+                     lambda: rpc("XBMC.GetInfoLabels", labels=[percentage])[percentage] == "100%")
         press("down")
         wait_for("Moving to TV results shows that title's release year",
                  lambda: has_focus(19012) and "2017" in rpc("XBMC.GetInfoLabels", labels=[year])[year])

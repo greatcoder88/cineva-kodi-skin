@@ -188,6 +188,7 @@
   </variable>
   <include name="FrameNavigationRow">
     <param name="focused">false</param>
+    <param name="foreground">unfocused_text</param>
     <definition>
       <control type="image">
         <width>411</width><height>66</height><top>3</top>
@@ -196,16 +197,16 @@
       </control>
       <control type="image">
         <left>19</left><top>21</top><width>30</width><height>30</height>
-        <texture colordiffuse="unfocused_text" fallback="DefaultFolder.png">$VAR[FrameNavigationIcon]</texture>
+        <texture colordiffuse="$PARAM[foreground]" fallback="DefaultFolder.png">$VAR[FrameNavigationIcon]</texture>
         <aspectratio>keep</aspectratio>
       </control>
       <control type="label">
         <left>68</left><width>310</width><height>72</height><aligny>center</aligny>
-        <font>FrameTVLabel</font><textcolor>unfocused_text</textcolor>
+        <font>FrameTVLabel</font><textcolor>$PARAM[foreground]</textcolor>
         <label>$INFO[ListItem.Label]</label>
       </control>
       <control type="image">
-        <left>390</left><top>28</top><width>5</width><height>16</height>
+        <left>0</left><top>17</top><width>4</width><height>38</height>
         <texture colordiffuse="$VAR[FrameAccent]">colors/white.png</texture>
         <visible>$PARAM[focused] + Control.HasFocus(9000)</visible>
       </control>
@@ -246,6 +247,7 @@
     <focusedlayout width="411" height="72">
       <include content="FrameNavigationRow">
         <param name="focused" value="true" />
+        <param name="foreground" value="$VAR[FrameAccent]" />
       </include>
     </focusedlayout>
   </include>
@@ -543,6 +545,11 @@
       </control>
     </definition>
   </include>
+  <expression name="FrameSearchHasPoster">!String.IsEmpty(ListItem.Art(poster)) + !String.StartsWith(ListItem.Art(poster),Default)</expression>
+  <variable name="FrameSearchPoster">
+    <value condition="$EXP[FrameSearchHasPoster]">$INFO[ListItem.Art(poster)]</value>
+    <value>frame/landscape-empty.png</value>
+  </variable>
   <include name="FrameSearchPosterCard">
     <param name="focused">false</param>
     <definition>
@@ -553,7 +560,7 @@
           <width>214</width>
           <height>321</height>
           <aspectratio>scale</aspectratio>
-          <texture background="true" fallback="frame/landscape-empty.png" diffuse="masks/poster-big.png">$INFO[ListItem.Art(poster)]</texture>
+          <texture background="true" fallback="frame/landscape-empty.png" diffuse="masks/poster-big.png">$VAR[FrameSearchPoster]</texture>
         </control>
         <control type="textbox">
           <left>9</left>
@@ -563,7 +570,7 @@
           <font>FrameProgress</font>
           <textcolor>unfocused_text</textcolor>
           <label>$INFO[ListItem.Label]</label>
-          <visible>String.IsEmpty(ListItem.Art(poster))</visible>
+          <visible>!$EXP[FrameSearchHasPoster]</visible>
         </control>
         <include content="FrameResumeProgress">
           <param name="top" value="326" />
@@ -623,29 +630,22 @@
         <left>38</left>
         <top>202</top>
         <width>505</width>
-        <height>44</height>
+        <height>88</height>
         <visible>ControlGroup(2000).HasFocus</visible>
-        <include content="FrameRatings">
-          <param name="width" value="505" />
-          <param name="slot" value="79" />
-          <param name="gap" value="5" />
-          <param name="badge" value="33" />
-          <param name="offset" value="38" />
-          <param name="font" value="FrameProgress" />
-        </include>
+        <include>FrameSearchRatings</include>
       </control>
       <control type="image">
         <left>38</left>
-        <top>263</top>
+        <top>300</top>
         <width>505</width>
         <height>2</height>
         <texture colordiffuse="frame_selection">colors/white.png</texture>
       </control>
       <control type="textbox" id="8893">
         <left>38</left>
-        <top>294</top>
+        <top>330</top>
         <width>505</width>
-        <height>490</height>
+        <height>455</height>
         <font>FrameBody</font>
         <textcolor>unfocused_text</textcolor>
         <label>$VAR[FrameSearchPlot]</label>
