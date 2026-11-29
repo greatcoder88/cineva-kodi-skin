@@ -195,7 +195,7 @@ def feature_metadata(theme):
     loading = ET.SubElement(theme, "expression", {"name": "FrameHomeLoading"})
     loading.text = " | ".join(
         f"[String.IsEqual(Container(9000).ListItem.Property(id),{section}) + "
-        f"Container({container}).IsUpdating + Integer.IsEqual(Container({container}).NumItems,0)]"
+        f"Container({container}).IsUpdating + !Integer.IsGreater(Container({container}).NumItems,0)]"
         for section, container in sections
     )
     focused_card = "[ControlGroup(2000).HasFocus + !String.IsEmpty(ListItem.Label)]"
@@ -996,8 +996,8 @@ def apply_video_cards(xml):
         # The non-focusable overlay is clipped by the shelf viewport and shares
         # the same dimensions and horizontal origin as the real cards.
         skeleton = ET.Element("control", {"type": "group", "id": "$PARAM[list_id]664"})
-        set_fields(skeleton, {"width": "1920", "height": "1",
-                              "visible": "Window.IsVisible(Home) + Container($PARAM[list_id]).IsUpdating + Integer.IsEqual(Container($PARAM[list_id]).NumItems,0)"})
+        set_fields(skeleton, {"width": "1920", "height": "0.01",
+                              "visible": "Container($PARAM[list_id]).IsUpdating + !Integer.IsGreater(Container($PARAM[list_id]).NumItems,0)"})
         for x in range(72, 1920, pitch):
             card = ET.SubElement(skeleton, "control", {"type": "image"})
             set_fields(card, {"left": str(x), "top": "29", "width": str(card_width),
@@ -1005,8 +1005,8 @@ def apply_video_cards(xml):
             mask = "poster-big" if kind == "Poster" else "flixscape-widget"
             ET.SubElement(card, "texture", {"diffuse": f"masks/{mask}.png", "colordiffuse": "FF202C3E"}).text = "colors/white.png"
             ET.SubElement(card, "aspectratio", {"scalediffuse": "false"}).text = "stretch"
-        spinner.set("condition", "!Window.IsVisible(Home)")
-        definition.insert(list(definition).index(definition.find("control[@type='fixedlist']")), skeleton)
+        definition.insert(list(definition).index(spinner), skeleton)
+        definition.remove(spinner)
     category = root.find("include[@name='CategoryLabel']/definition/control")
     set_fields(category, {"left": "72", "top": "37", "height": "56"})
     for control in category.findall("control[@type='label']"):

@@ -295,10 +295,8 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
 
     settings = PROFILE / "addons/skin.frame/xml/script-nimbus-widget_movies.xml"
     setup_confirmation_dismissed = False
-    saw_loading_row = False
-
     def populated_home():
-        nonlocal setup_confirmation_dismissed, saw_loading_row
+        nonlocal setup_confirmation_dismissed
         state = gui()
         if (not setup_confirmation_dismissed and state["currentwindow"]["id"] == 12002
                 and state["currentcontrol"]["label"].strip().lower() == "ok"):
@@ -306,26 +304,24 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
             press("select")
             return False
         field = "Container(9000).ListItem.Property(id)"
-        if loading_marker is None and not saw_loading_row and state["currentwindow"]["id"] == 10000:
-            skeleton = "Control.IsVisible(19011664)"
-            if rpc("XBMC.GetInfoBooleans", booleans=[skeleton])[skeleton]:
-                screenshot("home-poster-loading")
-                saw_loading_row = True
-        if loading_marker is None and not saw_loading_row:
-            return False
         return (state["skin"]["id"] == "skin.frame" and state["currentwindow"]["id"] == 10000
                 and settings.is_file() and "Fixture shows" in settings.read_text()
                 and rpc("XBMC.GetInfoLabels", labels=[field])[field] == "movies")
 
     wait_for("stock helper creates the configured widget rows and Home opens", populated_home, timeout=70)
-    if loading_marker is None:
-        wait_for("The loaded poster shelf hides its placeholders", lambda: not rpc(
-            "XBMC.GetInfoBooleans", booleans=["Control.IsVisible(19011664)"])["Control.IsVisible(19011664)"])
     if polished:
         menu = settings.with_name("script-nimbus-main_menu_movies.xml")
         for generated in settings.parent.glob("script-nimbus-*.xml"):
             generated.unlink()
         rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=reload_frame_without_version", media="files")
+        if loading_marker is None:
+            controls = ["Container(19011).IsUpdating", "Control.IsVisible(19011664)"]
+            wait_for("A delayed poster widget renders its static loading row",
+                     lambda: all(rpc("XBMC.GetInfoBooleans", booleans=controls).values()),
+                     timeout=25)
+            screenshot("home-poster-loading")
+            wait_for("The loaded poster shelf hides its placeholders", lambda: not rpc(
+                "XBMC.GetInfoBooleans", booleans=controls)[controls[1]])
         wait_for("Cold-start recovery restores generated XML from stored profile widgets",
                  lambda: menu.is_file() and settings.is_file() and "Fixture shows" in settings.read_text(),
                  timeout=30)
