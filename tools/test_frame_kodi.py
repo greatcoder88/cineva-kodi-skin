@@ -266,7 +266,7 @@ def focused_card(container, prefix):
     return rpc("XBMC.GetInfoLabels", labels=[field])[field].startswith(prefix)
 
 
-def verify_home(has_track_picker, redesigned, polished, loading_marker):
+def verify_home(has_track_picker, redesigned, polished, loading_marker, check_landscape_end):
     wait_for("Kodi JSON-RPC is ready", lambda: rpc("JSONRPC.Ping") == "pong", timeout=100)
     for name in DEPENDENCIES:
         rpc("Addons.SetAddonEnabled", addonid=f"script.module.{name}", enabled=True)
@@ -416,6 +416,18 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
     ))
     screenshot("home-second-widget")
     measure_focus("home_landscape", "Container(19012).ListItem.Label", "right", "left")
+    if check_landscape_end:
+        titles = ("Breaking Bad", "Dark", "Severance", "The Last of Us", "The Bear",
+                  "Sherlock", "Game of Thrones", "Succession")
+        for title in titles[1:]:
+            press("right")
+            wait_for(f"Landscape row focuses {title}", lambda: focused_card(19012, title))
+        position = "Container(19012).Position"
+        assert int(rpc("XBMC.GetInfoLabels", labels=[position])[position]) <= 3, "Last card is clipped"
+        screenshot("home-landscape-last-card")
+        for title in titles[-2::-1]:
+            press("left")
+            wait_for(f"Landscape row focuses {title}", lambda: focused_card(19012, title))
     press("contextmenu")
     wait_for("context action opens Kodi's context menu", lambda: window_id() == 10106)
     screenshot("home-context-menu")
@@ -584,7 +596,7 @@ def verify_playback_osd(has_track_picker):
 
 
 
-def run_gui(packages, has_track_picker=True, redesigned=True, polished=True, loading_marker=None, provider_recovery=True):
+def run_gui(packages, has_track_picker=True, redesigned=True, polished=True, loading_marker=None, provider_recovery=True, check_landscape_end=True):
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     stage_profile(packages)
     trace_library = ARTIFACTS / "frame-swap-trace.so"
@@ -597,7 +609,7 @@ def run_gui(packages, has_track_picker=True, redesigned=True, polished=True, loa
                                  "tv.kodi.Kodi//beta", "--standalone", "--windowing=x11"],
                                 stdout=console, stderr=subprocess.STDOUT)
         try:
-            verify_home(has_track_picker, redesigned, polished, loading_marker)
+            verify_home(has_track_picker, redesigned, polished, loading_marker, check_landscape_end)
             verify_search_and_settings(redesigned, polished, provider_recovery)
             measure_addon_browser()
             verify_source_picker()
@@ -641,7 +653,7 @@ def main():
         shutil.move(PROFILE, baseline / "candidate-profile")
         ARTIFACTS = ARTIFACTS / "baseline-0.1.74"
         METRICS.clear()
-        run_gui(packages, provider_recovery=False)
+        run_gui(packages, provider_recovery=False, check_landscape_end=False)
 
 
 if __name__ == "__main__":

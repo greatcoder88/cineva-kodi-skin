@@ -963,13 +963,15 @@ def apply_video_cards(xml):
     tree = read_xml(path)
     root = tree.getroot()
     for kind, original, width, movement in (
-        ("Landscape", "FlixScapeWidgetMovieLayout", "442", "4"),
+        ("Landscape", "FlixScapeWidgetMovieLayout", "442", "3"),
         ("Poster", "FlixWidgetMovieLayout", "298", "5"),
     ):
         layout = root.find(f"include[@name='WidgetList{kind}']/definition")
         fixedlist = layout.find("control[@type='fixedlist']")
         # The grouplist stacks the heading before the card list. This top offset
         # is additional padding, measured from the end of the heading control.
+        # Only four landscape cards fit cleanly. Let the next card peek
+        # through at the edge, but scroll it fully into view on focus.
         set_fields(fixedlist, {"movement": movement, "top": "18"})
         set_fields(fixedlist, {"height": "436" if kind == "Poster" else "282"})
         for tag in ("itemlayout", "focusedlayout"):
