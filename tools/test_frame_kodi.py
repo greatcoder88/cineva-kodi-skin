@@ -23,7 +23,7 @@ ARTIFACTS = ROOT / "artifacts/frame-gui"
 MOVIES = "plugin://plugin.video.pov/?action=movies"
 SHOWS = "plugin://plugin.video.pov/?action=tvshows"
 PLAYBACK_FIXTURE = PROFILE / "userdata/frame-playback.mkv"
-BASELINE = "5923c87c0e5266e69a7172eb39f9e228824e9a97"
+BASELINE = "1c4e1b0b13f4f88d580e1264b5f86d10a0556ee9"
 METRICS = {}
 DEPENDENCIES = {
     "certifi": "2023.5.7",
@@ -424,7 +424,7 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
              lambda: window_id() == 10000 and focused_card(19012, "Breaking Bad"))
 
 
-def verify_search_and_settings(redesigned, polished):
+def verify_search_and_settings(redesigned, polished, provider_recovery):
     press("back")
     wait_for("Home side menu regains focus", lambda: has_focus(9000))
     press("up")
@@ -442,7 +442,10 @@ def verify_search_and_settings(redesigned, polished):
     press("left")
     wait_for("search provider selector is focused", lambda: has_focus(801))
     field = "Skin.String(current_search_provider)"
-    for expected in ("1", "3"):
+    if provider_recovery:
+        wait_for("Opening Search automatically picks the enabled POV fixture",
+                 lambda: rpc("XBMC.GetInfoLabels", labels=[field])[field] == "3")
+    for expected in (("3",) if provider_recovery else ("1", "3")):
         press("select")
         wait_for(f"provider cycles to {expected}", lambda: rpc("XBMC.GetInfoLabels", labels=[field])[field] == expected)
     press("right")
@@ -581,7 +584,7 @@ def verify_playback_osd(has_track_picker):
 
 
 
-def run_gui(packages, has_track_picker=True, redesigned=True, polished=True, loading_marker=None):
+def run_gui(packages, has_track_picker=True, redesigned=True, polished=True, loading_marker=None, provider_recovery=True):
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     stage_profile(packages)
     trace_library = ARTIFACTS / "frame-swap-trace.so"
@@ -595,7 +598,7 @@ def run_gui(packages, has_track_picker=True, redesigned=True, polished=True, loa
                                 stdout=console, stderr=subprocess.STDOUT)
         try:
             verify_home(has_track_picker, redesigned, polished, loading_marker)
-            verify_search_and_settings(redesigned, polished)
+            verify_search_and_settings(redesigned, polished, provider_recovery)
             measure_addon_browser()
             verify_source_picker()
             verify_playback_osd(has_track_picker)
@@ -636,9 +639,9 @@ def main():
         packages = baseline / "packages"
         subprocess.run(["python3", str(baseline / "tools/build_frame.py"), "--output", str(packages)], check=True)
         shutil.move(PROFILE, baseline / "candidate-profile")
-        ARTIFACTS = ARTIFACTS / "baseline-0.1.73"
+        ARTIFACTS = ARTIFACTS / "baseline-0.1.74"
         METRICS.clear()
-        run_gui(packages, loading_marker="◌")
+        run_gui(packages, provider_recovery=False)
 
 
 if __name__ == "__main__":

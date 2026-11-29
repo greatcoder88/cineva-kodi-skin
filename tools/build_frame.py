@@ -16,8 +16,8 @@ from frame_theme import apply_theme
 ROOT = Path(__file__).resolve().parents[1]
 THEME_SOURCE = ROOT / "tools/frame-theme/Includes_FrameTheme.xml"
 SKIN_ID = "skin.frame"
-SKIN_VERSION = "0.1.74"
-HELPER_VERSION = "0.0.61"
+SKIN_VERSION = "0.1.75"
+HELPER_VERSION = "0.0.62"
 HELPER_ID = "script.frame.nimbus"
 ADDONS = (
     ("ivarbrandt/skin.nimbus", "8b5071b8cd0db3a8e813eb00e9a821d3efad2454", SKIN_ID, "Frame"),
@@ -185,6 +185,64 @@ def patch_ratings_monitor(path):
     path.write_text(source, encoding="utf-8")
 
 
+def patch_search_provider(path):
+    """Keep Search usable even when its saved provider or history is unavailable."""
+    source = path.read_text(encoding="utf-8")
+    start = source.index("    def toggle_search_provider(self):")
+    end = source.index("\n# class SPaths:", start)
+    source = source[:start] + '''    @staticmethod
+    def available_providers():
+        ids = (("3", "pov"), ("2", "umbrella"), ("1", "fenlight"), ("0", "fen"), ("4", "seren"))
+        return [key for key, addon in ids
+                if xbmc.getCondVisibility(f"System.AddonIsEnabled(plugin.video.{addon})")]
+
+    def select_available_provider(self, advance=False):
+        available = self.available_providers()
+        if not available:
+            return
+        current = xbmc.getInfoLabel("Skin.String(current_search_provider)")
+        if current not in available:
+            next_provider = available[0]
+        elif advance:
+            next_provider = available[(available.index(current) + 1) % len(available)]
+        else:
+            return
+        xbmc.executebuiltin(f"Skin.SetString(current_search_provider,{next_provider})")
+
+    def toggle_search_provider(self):
+        for key in ("input", "input.encoded", "input.trakt.encoded"):
+            self.home_window.clearProperty(f"nimbus.search.{key}")
+        self.select_available_provider(advance=True)
+
+
+''' + source[end:]
+    source = source.replace(
+        '        """Open search window and focus appropriate control based on history state"""',
+        '        """Open search and select an installed provider when needed."""\n'
+        '        self.select_available_provider()',
+        1,
+    )
+    start = source.index('        encoded_search_term = quote(search_term)')
+    end = source.index('        xbmc.sleep(200)', start)
+    source = source[:start] + '''        self.select_available_provider()
+        search_term = search_term.strip()
+        encoded_search_term = quote(search_term, safe="")
+        self.home_window.setProperty("nimbus.search.input", search_term)
+        self.home_window.setProperty("nimbus.search.input.encoded", encoded_search_term)
+        self.home_window.setProperty("nimbus.search.input.trakt.encoded", encoded_search_term)
+        try:
+            existing_spath_id = self.check_spath_exists(search_term)
+            if existing_spath_id:
+                self.remove_spath_from_database(existing_spath_id)
+            self.add_spath_to_database(search_term)
+            self.update_search_history_properties(search_term, self.check_spath_exists(search_term))
+        except Exception as error:
+            xbmc.log(f"Frame search history could not be saved: {error}", xbmc.LOGWARNING)
+''' + source[end:]
+    compile(source, str(path), "exec")
+    path.write_text(source, encoding="utf-8")
+
+
 def package_addon(archive, root, output, addon_id, name):
     extract_archive(archive, root)
     manifest_path = root / "addon.xml"
@@ -229,6 +287,7 @@ def package_addon(archive, root, output, addon_id, name):
     else:
         manifest.set("version", HELPER_VERSION)
         patch_menu_recovery(root / "resources/lib/modules/version_monitor.py")
+        patch_search_provider(root / "resources/lib/modules/search_utils.py")
         patch_ratings_monitor(root / "resources/lib/modules/monitors/ratings.py")
         extension = ET.SubElement(manifest, "extension", {
             "point": "xbmc.python.pluginsource", "library": "resources/lib/playback_tracks.py",

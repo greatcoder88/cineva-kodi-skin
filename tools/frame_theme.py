@@ -105,8 +105,8 @@ def apply_typography(xml):
             ("FrameTimer", "NotoMono-Regular.ttf", "21"),
             ("FrameTab", "Inter-SemiBold.ttf" if inter else label, "26"),
             ("FrameProgress", label, "21"),
-            ("FrameShortcut", label, "15"),
-            ("FramePanelTitle", "Inter-SemiBold.ttf" if inter else label, "33"),
+            ("FrameShortcut", label, "17"),
+            ("FramePanelTitle", "Inter-SemiBold.ttf" if inter else label, "34"),
             ("FramePlaybackTitle", "Inter-Bold.ttf" if inter else title, "44"),
         )
         for name, face, size in fonts:
@@ -362,7 +362,8 @@ def apply_search(xml):
     results_list.remove(results_list.find("include[@content='Animation_Widget_Poster_Slide']"))
     results_list.insert(0, ET.Element("itemgap"))
     results_list.insert(0, ET.Element("height"))
-    set_fields(results_list, {"height": "835", "itemgap": "10"})
+    set_fields(results_list, {"height": "835", "itemgap": "10",
+                            "visible": "!String.IsEmpty(Window(Home).Property(nimbus.search.input.encoded))"})
     content = next(group for group in controls.findall("control") if results_group in group)
     content.remove(content.find("include[@content='TopBar']"))
     preview = next(group for group in content.iter("control") if group.find("include[.='FlixPanel']") is not None)
@@ -383,6 +384,13 @@ def apply_search(xml):
     content.insert(list(content).index(results_group), chrome)
     details = ET.SubElement(content, "include")
     details.text = "FrameSearchDetails"
+    status = ET.SubElement(content, "control", {"type": "label", "id": "8894"})
+    empty = " + ".join(f"!Integer.IsGreater(Container({cid}).NumItems,0) + !Container({cid}).IsUpdating"
+                       for cid in range(19011, 19023))
+    set_fields(status, {"left": "72", "top": "250", "width": "1100", "height": "52",
+                        "font": "FrameMetadata", "textcolor": "grey",
+                        "label": "$VAR[FrameSearchEmptyText]",
+                        "visible": f"!String.IsEmpty(Window(Home).Property(nimbus.search.input)) + !String.IsEqual(Window(Home).Property(nimbus.search.refreshing),true) + {empty}"})
 
     toolbar = find_control(root, 700)
     toolbar_group = next(group for group in root.iter("control") if toolbar in group)
@@ -999,13 +1007,19 @@ def apply_video_cards(xml):
         skeleton = placeholder_include.find("definition/control")
         skeleton.remove(skeleton.find("control[@type='image']"))
         set_fields(skeleton, {"left": "0", "width": "1920", "height": "1"})
-        for x in range(72, 1920, pitch):
+        for index, x in enumerate(range(72, 1920, pitch)):
             card = ET.SubElement(skeleton, "control", {"type": "image"})
             set_fields(card, {"left": str(x), "top": "29", "width": str(card_width),
                               "height": str(card_height)})
             mask = "poster-big" if kind == "Poster" else "flixscape-widget"
             ET.SubElement(card, "texture", {"diffuse": f"masks/{mask}.png", "colordiffuse": "FF202C3E"}).text = "colors/white.png"
             ET.SubElement(card, "aspectratio", {"scalediffuse": "false"}).text = "stretch"
+            sweep = ET.SubElement(card, "animation", {"type": "Conditional", "condition":
+                "Container($PARAM[list_id]).IsUpdating + !Integer.IsGreater(Container($PARAM[list_id]).NumItems,0)",
+                "pulse": "true"})
+            ET.SubElement(sweep, "effect", {"type": "fade", "start": "59", "end": "100",
+                                           "time": "780", "delay": str(index * 115),
+                                           "tween": "sine", "easing": "inout"})
         root.append(placeholder_include)
         spinner.set("content", loading_name)
     category = root.find("include[@name='CategoryLabel']/definition/control")
@@ -1099,7 +1113,10 @@ def apply_theme(skin, theme_source):
     with strings.open("a", encoding="utf-8") as translations:
         for key, label in ((31990, "Recently released digitally"), (31991, "Digital release scheduled"),
                            (31992, "Available digitally"), (31993, "Updates"), (31994, "Fullscreen"),
-                           (31995, "Provider"), (31996, "Trakt"), (31997, "Clear")):
+                           (31995, "Provider"), (31996, "Trakt"), (31997, "Clear"),
+                           (31998, "No results. Try another title or search provider."),
+                           (31999, "Install or enable a supported video add-on to search."),
+                           (31989, "watched")):
             translations.write(f'\nmsgctxt "#{key}"\nmsgid "{label}"\nmsgstr ""\n')
     apply_typography(xml)
     apply_home(xml)

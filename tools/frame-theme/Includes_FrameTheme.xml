@@ -183,6 +183,12 @@
         <visible>$PARAM[focused]</visible>
       </control>
       <control type="image">
+        <width>411</width><height>66</height><top>3</top>
+        <texture border="24" colordiffuse="$VAR[FrameAccent]">masks/focus-long.png</texture>
+        <animation effect="fade" start="19" end="19" time="0" condition="true">Conditional</animation>
+        <visible>$PARAM[focused] + Control.HasFocus(9000)</visible>
+      </control>
+      <control type="image">
         <left>19</left><top>21</top><width>30</width><height>30</height>
         <texture colordiffuse="$PARAM[foreground]" fallback="DefaultFolder.png">$VAR[FrameNavigationIcon]</texture>
         <aspectratio>keep</aspectratio>
@@ -349,7 +355,7 @@
       <top>10</top>
       <width>64</width>
       <height>64</height>
-      <visible>[ListItem.IsResumable + Integer.IsGreater(ListItem.PercentPlayed,0)] | Integer.IsGreater(ListItem.PlayCount,0) | String.IsEqual(ListItem.Overlay,OverlayWatched.png)</visible>
+      <visible>!$EXP[FrameEpisodeCountAvailable] + [[ListItem.IsResumable + Integer.IsGreater(ListItem.PercentPlayed,0)] | Integer.IsGreater(ListItem.PlayCount,0) | String.IsEqual(ListItem.Overlay,OverlayWatched.png)]</visible>
       <control type="image">
         <texture>frame/watch-badge.png</texture>
       </control>
@@ -375,7 +381,24 @@
         <visible>![ListItem.IsResumable + Integer.IsGreater(ListItem.PercentPlayed,0)]</visible>
       </control>
     </control>
+    <control type="group">
+      <right>10</right><top>10</top><width>136</width><height>42</height>
+      <visible>$EXP[FrameEpisodeCountAvailable]</visible>
+      <control type="image">
+        <texture border="18" colordiffuse="EE121C2A">masks/focus-long.png</texture>
+      </control>
+      <control type="label">
+        <height>42</height><align>center</align><aligny>center</aligny>
+        <font>FrameBadge</font><textcolor>unfocused_text</textcolor>
+        <label>$VAR[FrameEpisodeCountLabel]</label>
+      </control>
+    </control>
   </include>
+  <expression name="FrameEpisodeCountAvailable">[$EXP[isTVShow] | $EXP[isSeason]] + Integer.IsGreater(ListItem.Property(WatchedEpisodes),0)</expression>
+  <variable name="FrameEpisodeCountLabel">
+    <value condition="Integer.IsGreater(ListItem.Property(TotalEpisodes),0)">$INFO[ListItem.Property(WatchedEpisodes)] / $INFO[ListItem.Property(TotalEpisodes)]</value>
+    <value>$INFO[ListItem.Property(WatchedEpisodes)] $LOCALIZE[31989]</value>
+  </variable>
   <include name="FramePlaybackTrackRow">
     <param name="focused">false</param>
     <definition>
@@ -566,6 +589,10 @@
       </control>
     </definition>
   </include>
+  <variable name="FrameSearchEmptyText">
+    <value condition="[System.AddonIsEnabled(plugin.video.pov) | System.AddonIsEnabled(plugin.video.umbrella) | System.AddonIsEnabled(plugin.video.fenlight) | System.AddonIsEnabled(plugin.video.fen) | System.AddonIsEnabled(plugin.video.seren)]">$LOCALIZE[31998]</value>
+    <value>$LOCALIZE[31999]</value>
+  </variable>
   <include name="FrameSearchDetails">
     <control type="group" id="8890">
       <left>1266</left>
