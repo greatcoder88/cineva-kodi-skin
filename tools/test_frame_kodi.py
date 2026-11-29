@@ -310,15 +310,28 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
 
     wait_for("stock helper creates the configured widget rows and Home opens", populated_home, timeout=70)
     if polished:
+        # Force a new directory request even when Kodi retains an in-memory
+        # cache for the original widget path across ReloadSkin.
+        if loading_marker is None:
+            profile = PROFILE / "userdata/addon_data/script.frame.nimbus"
+            with sqlite3.connect(profile / "cpath_cache.db") as db:
+                db.execute("UPDATE custom_paths SET cpath_path = ? WHERE cpath_setting = ?",
+                           (MOVIES + "_in_progress&frame_loading_test=1", "movie.widget.1"))
         menu = settings.with_name("script-nimbus-main_menu_movies.xml")
         for generated in settings.parent.glob("script-nimbus-*.xml"):
             generated.unlink()
         rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=reload_frame_without_version", media="files")
         if loading_marker is None:
             controls = ["Container(19011).IsUpdating", "Control.IsVisible(19011664)"]
-            wait_for("A delayed poster widget renders its static loading row",
-                     lambda: all(rpc("XBMC.GetInfoBooleans", booleans=controls).values()),
-                     timeout=25)
+            observations = set()
+            def loading_row():
+                values = rpc("XBMC.GetInfoBooleans", booleans=controls)
+                observations.add(tuple(values[k] for k in controls))
+                return all(values.values())
+            try:
+                wait_for("A delayed poster widget renders its static loading row", loading_row, timeout=25)
+            except RuntimeError as error:
+                raise RuntimeError(f"{error}; observed states: {sorted(observations)}") from error
             screenshot("home-poster-loading")
             wait_for("The loaded poster shelf hides its placeholders", lambda: not rpc(
                 "XBMC.GetInfoBooleans", booleans=controls)[controls[1]])
