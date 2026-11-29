@@ -23,7 +23,7 @@ ARTIFACTS = ROOT / "artifacts/frame-gui"
 MOVIES = "plugin://plugin.video.pov/?action=movies"
 SHOWS = "plugin://plugin.video.pov/?action=tvshows"
 PLAYBACK_FIXTURE = PROFILE / "userdata/frame-playback.mkv"
-BASELINE = "e35a2b77634b9fa3064c807cb4ad402c414c057c"
+BASELINE = "5923c87c0e5266e69a7172eb39f9e228824e9a97"
 METRICS = {}
 DEPENDENCIES = {
     "certifi": "2023.5.7",
@@ -295,9 +295,10 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
 
     settings = PROFILE / "addons/skin.frame/xml/script-nimbus-widget_movies.xml"
     setup_confirmation_dismissed = False
+    saw_loading_row = False
 
     def populated_home():
-        nonlocal setup_confirmation_dismissed
+        nonlocal setup_confirmation_dismissed, saw_loading_row
         state = gui()
         if (not setup_confirmation_dismissed and state["currentwindow"]["id"] == 12002
                 and state["currentcontrol"]["label"].strip().lower() == "ok"):
@@ -305,11 +306,21 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
             press("select")
             return False
         field = "Container(9000).ListItem.Property(id)"
+        if loading_marker is None and not saw_loading_row and state["currentwindow"]["id"] == 10000:
+            skeleton = "Control.IsVisible(19011664)"
+            if rpc("XBMC.GetInfoBooleans", booleans=[skeleton])[skeleton]:
+                screenshot("home-poster-loading")
+                saw_loading_row = True
+        if loading_marker is None and not saw_loading_row:
+            return False
         return (state["skin"]["id"] == "skin.frame" and state["currentwindow"]["id"] == 10000
                 and settings.is_file() and "Fixture shows" in settings.read_text()
                 and rpc("XBMC.GetInfoLabels", labels=[field])[field] == "movies")
 
     wait_for("stock helper creates the configured widget rows and Home opens", populated_home, timeout=70)
+    if loading_marker is None:
+        wait_for("The loaded poster shelf hides its placeholders", lambda: not rpc(
+            "XBMC.GetInfoBooleans", booleans=["Control.IsVisible(19011664)"])["Control.IsVisible(19011664)"])
     if polished:
         menu = settings.with_name("script-nimbus-main_menu_movies.xml")
         for generated in settings.parent.glob("script-nimbus-*.xml"):
@@ -345,9 +356,14 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
         missing_rt, rt_badge = "Control.GetLabel(8992)", "Control.IsVisible(8972)"
         if polished:
             rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=begin_ratings", media="files")
-            wait_for("Pending Rotten Tomatoes rating shows its static marker",
-                     lambda: rpc("XBMC.GetInfoBooleans", booleans=[rt_badge])[rt_badge]
-                     and rpc("XBMC.GetInfoLabels", labels=[missing_rt])[missing_rt] == loading_marker)
+            if loading_marker:
+                wait_for("Pending Rotten Tomatoes rating shows its static marker",
+                         lambda: rpc("XBMC.GetInfoBooleans", booleans=[rt_badge])[rt_badge]
+                         and rpc("XBMC.GetInfoLabels", labels=[missing_rt])[missing_rt] == loading_marker)
+            else:
+                rt_slot = "Control.IsVisible(8962)"
+                wait_for("Pending Rotten Tomatoes rating stays out of the rating rail",
+                         lambda: not rpc("XBMC.GetInfoBooleans", booleans=[rt_slot])[rt_slot])
         rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=hold_ratings", media="files")
         if redesigned:
             if polished:
@@ -562,7 +578,7 @@ def verify_playback_osd(has_track_picker):
 
 
 
-def run_gui(packages, has_track_picker=True, redesigned=True, polished=True, loading_marker="◌"):
+def run_gui(packages, has_track_picker=True, redesigned=True, polished=True, loading_marker=None):
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     stage_profile(packages)
     trace_library = ARTIFACTS / "frame-swap-trace.so"
@@ -617,9 +633,9 @@ def main():
         packages = baseline / "packages"
         subprocess.run(["python3", str(baseline / "tools/build_frame.py"), "--output", str(packages)], check=True)
         shutil.move(PROFILE, baseline / "candidate-profile")
-        ARTIFACTS = ARTIFACTS / "baseline-0.1.72"
+        ARTIFACTS = ARTIFACTS / "baseline-0.1.73"
         METRICS.clear()
-        run_gui(packages, loading_marker="…")
+        run_gui(packages, loading_marker="◌")
 
 
 if __name__ == "__main__":

@@ -76,13 +76,7 @@
           <textcolor>unfocused_text</textcolor>
           <label>$INFO[ListItem.Label]</label>
         </control>
-        <include content="FrameResumeProgress">
-          <param name="top" value="204" />
-          <param name="left" value="10" />
-          <param name="width" value="400" />
-          <param name="bar" value="332" />
-          <param name="badge" value="345" />
-        </include>
+        <include>FrameWatchStatus</include>
         <include content="FrameCardFocusBorder">
           <param name="width" value="432" />
           <param name="height" value="248" />
@@ -98,7 +92,7 @@
     <definition>
       <control type="group">
         <width>276</width>
-        <height>437</height>
+        <height>409</height>
         <control type="image">
           <height>409</height>
           <texture diffuse="masks/poster-big.png" background="true" fallback="frame/landscape-empty.png">$INFO[ListItem.Art(poster)]</texture>
@@ -114,14 +108,7 @@
           <label>$INFO[ListItem.Label]</label>
           <visible>String.IsEmpty(ListItem.Art(poster))</visible>
         </control>
-        <include content="FrameResumeProgress">
-          <param name="top" value="413" />
-          <param name="left" value="8" />
-          <param name="width" value="260" />
-          <param name="bar" value="197" />
-          <param name="badge" value="209" />
-          <param name="overlay" value="false" />
-        </include>
+        <include>FrameWatchStatus</include>
         <include content="FrameCardFocusBorder">
           <param name="width" value="288" />
           <param name="height" value="421" />
@@ -274,7 +261,7 @@
       </control>
       <control type="group">
         <visible>![Control.HasFocus(9000) | ControlGroup(700).HasFocus]</visible>
-        <left>76</left>
+        <left>72</left>
         <top>47</top>
         <control type="image">
           <top>2</top>
@@ -298,7 +285,7 @@
           <top>174</top>
           <width>795</width>
           <height>42</height>
-          <font>FrameTVLabel</font>
+          <font>FrameMetadata</font>
           <textcolor>grey</textcolor>
           <shadowcolor>C8000000</shadowcolor>
           <label>$VAR[FrameFeatureYear]$VAR[FrameFeatureGenre]$VAR[FrameFeatureRuntime]</label>
@@ -356,42 +343,38 @@
       </control>
     </control>
   </include>
-  <include name="FrameResumeProgress">
-    <param name="overlay">true</param>
-    <definition>
-      <control type="group">
-        <left>$PARAM[left]</left>
-        <top>$PARAM[top]</top>
-        <width>$PARAM[width]</width>
-        <height>24</height>
-        <visible>ListItem.IsResumable + !String.IsEmpty(ListItem.PercentPlayed)</visible>
-        <control type="image">
-          <width>$PARAM[width]</width>
-          <height>24</height>
-          <visible>$PARAM[overlay]</visible>
-          <texture border="8" colordiffuse="EC161B23">masks/focus-long.png</texture>
-        </control>
-        <control type="progress">
-          <left>7</left>
-          <top>10</top>
-          <width>$PARAM[bar]</width>
-          <height>4</height>
-          <texturebg colordiffuse="osd_grey">osd/ProgressBack.png</texturebg>
-          <midtexture colordiffuse="$VAR[FrameAccent]">osd/Progress.png</midtexture>
-          <info>ListItem.PercentPlayed</info>
-        </control>
-        <control type="label">
-          <left>$PARAM[badge]</left>
-          <right>7</right>
-          <height>24</height>
-          <align>right</align>
-          <aligny>center</aligny>
-          <font>FrameProgress</font>
-          <textcolor>unfocused_text</textcolor>
-          <label>$INFO[ListItem.PercentPlayed,,%]</label>
-        </control>
+  <include name="FrameWatchStatus">
+    <control type="group">
+      <right>10</right>
+      <top>10</top>
+      <width>64</width>
+      <height>64</height>
+      <visible>[ListItem.IsResumable + Integer.IsGreater(ListItem.PercentPlayed,0)] | Integer.IsGreater(ListItem.PlayCount,0) | String.IsEqual(ListItem.Overlay,OverlayWatched.png)</visible>
+      <control type="image">
+        <texture>frame/watch-badge.png</texture>
       </control>
-    </definition>
+      <control type="image">
+        <texture colordiffuse="$VAR[FrameAccent]">$INFO[ListItem.PercentPlayed,frame/watch-ring-,.png]</texture>
+        <visible>ListItem.IsResumable + Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
+      </control>
+      <control type="label">
+        <height>64</height>
+        <align>center</align>
+        <aligny>center</aligny>
+        <font>FrameBadge</font>
+        <textcolor>unfocused_text</textcolor>
+        <label>$INFO[ListItem.PercentPlayed,,%]</label>
+        <visible>ListItem.IsResumable + Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
+      </control>
+      <control type="image">
+        <left>18</left>
+        <top>18</top>
+        <width>28</width>
+        <height>28</height>
+        <texture>OverlayWatched.png</texture>
+        <visible>![ListItem.IsResumable + Integer.IsGreater(ListItem.PercentPlayed,0)]</visible>
+      </control>
+    </control>
   </include>
   <include name="FramePlaybackTrackRow">
     <param name="focused">false</param>
@@ -572,22 +555,7 @@
           <label>$INFO[ListItem.Label]</label>
           <visible>!$EXP[FrameSearchHasPoster]</visible>
         </control>
-        <include content="FrameResumeProgress">
-          <param name="top" value="326" />
-          <param name="left" value="0" />
-          <param name="width" value="214" />
-          <param name="bar" value="148" />
-          <param name="badge" value="161" />
-          <param name="overlay" value="false" />
-        </include>
-        <control type="image">
-          <left>173</left>
-          <top>12</top>
-          <width>29</width>
-          <height>29</height>
-          <texture>OverlayWatched.png</texture>
-          <visible>!ListItem.IsResumable + [Integer.IsGreater(ListItem.PlayCount,0) | String.IsEqual(ListItem.Overlay,OverlayWatched.png)]</visible>
-        </control>
+        <include>FrameWatchStatus</include>
         <include content="FrameCardFocusBorder">
           <param name="width" value="226" />
           <param name="height" value="333" />
@@ -622,7 +590,7 @@
         <top>150</top>
         <width>505</width>
         <height>45</height>
-        <font>FrameTVLabel</font>
+        <font>FrameMetadata</font>
         <textcolor>grey</textcolor>
         <label>$VAR[FrameSearchYear]$VAR[FrameSearchGenre]</label>
       </control>

@@ -2,6 +2,7 @@
 """Deterministic, test-only POV-compatible directory provider for CINÉVA GUI tests."""
 import os
 import sys
+from time import sleep
 from urllib.parse import parse_qs
 
 import xbmcaddon
@@ -114,6 +115,8 @@ def main():
         xbmc.log("CINEVA_TEST_PLAY_RESOLVER_INVOKED url={}".format(invoked_url), xbmc.LOGINFO)
         xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
         return
+    if action == "movies_in_progress":
+        sleep(3)
     is_tv = "tv" in action or "tvshow" in action
     records = SHOWS if is_tv else MOVIES
     if action in ("tmdb_movies_search", "tmdb_tv_search"):
