@@ -97,9 +97,12 @@ def apply_typography(xml):
         fontset.append(play_font)
         inter = title == "Inter-Regular.ttf"
         fonts = (
-            ("FrameHeroTitle", "Inter-Bold.ttf" if inter else title, "72"),
+            ("FrameHeroTitle", "Inter-Bold.ttf" if inter else title, "76"),
             ("FrameTVLabel", "Inter-SemiBold.ttf" if inter else label, "27"),
             ("FrameBody", label, "29"),
+            ("FrameMetadata", label, "25"),
+            ("FrameBadge", "NotoMono-Regular.ttf", "18"),
+            ("FrameTimer", "NotoMono-Regular.ttf", "21"),
             ("FrameTab", "Inter-SemiBold.ttf" if inter else label, "26"),
             ("FrameProgress", label, "21"),
             ("FrameShortcut", label, "15"),
@@ -153,7 +156,7 @@ def apply_home(xml):
         ET.SubElement(item, "param", {"name": "label", "value": label})
 
     # Use a stable shelf viewport. Kodi brings the focused row into view.
-    set_fields(widgets, {"top": "490"})
+    set_fields(widgets, {"top": "460"})
     widgets.remove(widgets.find("include[.='MainMenuAnimations']"))
     for shelf in widgets.iter("control"):
         slide = shelf.find("include[@content='Animation_Widget_Poster_Slide']")
@@ -162,7 +165,7 @@ def apply_home(xml):
         shelf.remove(slide)
         shelf.insert(0, ET.Element("itemgap"))
         shelf.insert(0, ET.Element("height"))
-        set_fields(shelf, {"height": "574", "itemgap": "0"})
+        set_fields(shelf, {"height": "584", "itemgap": "0"})
 
     content = next(group for group in root.iter("control") if widgets in group)
     top_bar = content.find("include[@content='TopBar']")
@@ -175,7 +178,7 @@ def apply_home(xml):
     controls = root.find("controls")
     backdrop = next(group for group in controls.findall("control")
                     if any(element.text == "$VAR[HomeFanartVar]" for element in group.iter("imagepath")))
-    ET.SubElement(backdrop, "visible").text = "!$EXP[FrameFeatureVisible]"
+    ET.SubElement(backdrop, "visible").text = "!$EXP[FrameFeatureVisible] + !$EXP[FrameHomeLoading]"
     old_info = next(group for group in content.iter("control") if group.find("include[.='FlixPanel']") is not None)
     ET.SubElement(old_info, "visible").text = "!$EXP[FrameFeatureVisible]"
     write_xml(tree, path)
@@ -189,6 +192,12 @@ def feature_metadata(theme):
         f"!String.IsEmpty(Container({container}).ListItem.Label)]"
         for section, container in sections
     ]
+    loading = ET.SubElement(theme, "expression", {"name": "FrameHomeLoading"})
+    loading.text = " | ".join(
+        f"[String.IsEqual(Container(9000).ListItem.Property(id),{section}) + "
+        f"Container({container}).IsUpdating + !Integer.IsGreater(Container({container}).NumItems,0)]"
+        for section, container in sections
+    )
     focused_card = "[ControlGroup(2000).HasFocus + !String.IsEmpty(ListItem.Label)]"
     source_visible = " | ".join([focused_card, *section_labels])
     visibility = ET.SubElement(theme, "expression", {"name": "FrameFeatureVisible"})
@@ -319,9 +328,6 @@ def apply_home_rating_slots(xml):
             test = f"$EXP[FrameRatingCurrent] + {has_key} + {value.get('condition')} + !String.IsEmpty({field})"
             resolved.append(f"[{test}]")
             ET.SubElement(label, "value", {"condition": test}).text = value.text
-        pending = f"{has_key} + !$EXP[FrameRatingCurrent] + [$EXP[isMovie] | $EXP[isTVShow]]"
-        ET.SubElement(label, "value", {"condition": pending}).text = "◌"
-        resolved.append(f"[{pending}]")
         cell = ET.SubElement(rail, "control", {"type": "group", "id": str(8960 + slot)})
         enabled = f"{has_key} + !String.IsEmpty(Skin.String(RatingSlot{slot})) + !String.IsEqual(Skin.String(RatingSlot{slot}),none)"
         if default:
@@ -661,7 +667,7 @@ def apply_playback(xml):
         if control.get("type") == "group" and control.findtext("top") == "100":
             set_fields(control, {"height": "7"})
         if control.findtext("label") in {"$VAR[PlayerElapsedTimeVar]", "$VAR[PlayerTimeRemainingVar]"}:
-            set_fields(control, {"top": "87", "height": "34", "font": "FrameProgress", "aligny": "center"})
+            set_fields(control, {"top": "87", "height": "34", "font": "FrameTimer", "aligny": "center"})
     end_time = seek_controls.find("control[label='$VAR[PlayerEndTimeVar]']")
     if end_time is not None:
         seek_controls.remove(end_time)
@@ -722,7 +728,7 @@ def write_feature_mask(skin):
     rows = bytearray()
     for y in range(height):
         rows.append(0)
-        vertical = min(1, (height - 1 - y) / 24)
+        vertical = min(1, (height - 1 - y) / 32)
         for x in range(width):
             horizontal = min(1, x / 98)
             fade = horizontal * horizontal * (3 - 2 * horizontal)
@@ -761,6 +767,32 @@ def write_focus_glow(skin, name, width, height):
                 alpha = round(max(0, 1 - abs(distance + 2.5)) * 220)
             rows.extend((255, 255, 255, alpha))
     write_rgba_png(skin / f"media/frame/focus-{name}.png", render_width, render_height, rows)
+
+
+def write_progress_badges(media):
+    diameter = 64
+    cover = bytearray()
+    ring = [[] for _ in range(diameter)]
+    for y in range(diameter):
+        cover.append(0)
+        for x in range(diameter):
+            dx, dy = x - 31.5, y - 31.5
+            distance = math.hypot(dx, dy)
+            edge = min(1, max(0, 32 - distance))
+            track = abs(distance - 27.5) < 1.4
+            color = (74, 85, 97) if track else (13, 19, 28)
+            cover.extend((*color, round(235 * edge)))
+            phase = (math.atan2(dx, -dy) / math.tau) % 1
+            alpha = round(255 * min(1, max(0, 2.0 - abs(distance - 27.5))))
+            ring[y].append((phase, alpha))
+    write_rgba_png(media / "watch-badge.png", diameter, diameter, cover)
+    for percent in range(101):
+        pixels = bytearray()
+        for row in ring:
+            pixels.append(0)
+            for phase, alpha in row:
+                pixels.extend((255, 255, 255, alpha if phase < percent / 100 else 0))
+        write_rgba_png(media / f"watch-ring-{percent}.png", diameter, diameter, pixels)
 
 
 def write_sidebar_icons(media):
@@ -931,7 +963,7 @@ def apply_video_cards(xml):
         # The grouplist stacks the heading before the card list. This top offset
         # is additional padding, measured from the end of the heading control.
         set_fields(fixedlist, {"movement": movement, "top": "18"})
-        set_fields(fixedlist, {"height": "452" if kind == "Poster" else "282"})
+        set_fields(fixedlist, {"height": "436" if kind == "Poster" else "282"})
         for tag in ("itemlayout", "focusedlayout"):
             item = fixedlist.find(tag)
             item.set("width", width)
@@ -956,6 +988,26 @@ def apply_video_cards(xml):
             if include is not None:
                 group.remove(include)
     root.append(search)
+    for kind, card_width, card_height, pitch in (
+        ("Poster", 276, 409, 298), ("Landscape", 420, 236, 442),
+    ):
+        definition = root.find(f"include[@name='WidgetList{kind}']/definition")
+        spinner = definition.find("include[@content='BusyListSpinner']")
+        loading_name = f"Frame{kind}Loading"
+        placeholder_include = deepcopy(root.find("include[@name='BusyListSpinner']"))
+        placeholder_include.set("name", loading_name)
+        skeleton = placeholder_include.find("definition/control")
+        skeleton.remove(skeleton.find("control[@type='image']"))
+        set_fields(skeleton, {"left": "0", "width": "1920", "height": "1"})
+        for x in range(72, 1920, pitch):
+            card = ET.SubElement(skeleton, "control", {"type": "image"})
+            set_fields(card, {"left": str(x), "top": "29", "width": str(card_width),
+                              "height": str(card_height)})
+            mask = "poster-big" if kind == "Poster" else "flixscape-widget"
+            ET.SubElement(card, "texture", {"diffuse": f"masks/{mask}.png", "colordiffuse": "FF202C3E"}).text = "colors/white.png"
+            ET.SubElement(card, "aspectratio", {"scalediffuse": "false"}).text = "stretch"
+        root.append(placeholder_include)
+        spinner.set("content", loading_name)
     category = root.find("include[@name='CategoryLabel']/definition/control")
     set_fields(category, {"left": "72", "top": "37", "height": "56"})
     for control in category.findall("control[@type='label']"):
@@ -1065,7 +1117,8 @@ def apply_theme(skin, theme_source):
     # A single baked gradient softens the menu edge without an overlay pass.
     sidebar = bytes((0,)) + b"".join(bytes((15, 22, 32, 253 - round(253 * max(0, (x - 474) / 46))))
                                         for x in range(521))
-    write_rgba_png(skin / "media/frame/sidebar-panel.png", 478, 1, sidebar)
+    write_rgba_png(skin / "media/frame/sidebar-panel.png", 521, 1, sidebar)
+    write_progress_badges(skin / "media/frame")
     write_sidebar_icons(skin / "media/frame")
     write_playback_textures(skin)
     target = xml / theme_source.name
