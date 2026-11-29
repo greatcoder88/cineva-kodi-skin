@@ -116,7 +116,12 @@ def main():
         xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
         return
     if query.get("frame_loading_test") == ["1"]:
-        sleep(6)
+        window = xbmcgui.Window(10000)
+        window.setProperty("FrameFixtureWidgetPending", "1")
+        try:
+            sleep(6)
+        finally:
+            window.clearProperty("FrameFixtureWidgetPending")
     is_tv = "tv" in action or "tvshow" in action
     records = SHOWS if is_tv else MOVIES
     if action in ("tmdb_movies_search", "tmdb_tv_search"):

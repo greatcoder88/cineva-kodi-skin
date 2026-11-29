@@ -322,16 +322,13 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
             generated.unlink()
         rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=reload_frame_without_version", media="files")
         if loading_marker is None:
-            loading = "Container(19011).IsUpdating"
-            def unloaded_posters():
-                items = "Container(19011).NumItems"
-                return (rpc("XBMC.GetInfoBooleans", booleans=[loading])[loading]
-                        and int(rpc("XBMC.GetInfoLabels", labels=[items])[items] or 0) == 0)
-
-            wait_for("The uncached poster widget enters its loading state", unloaded_posters, timeout=25)
+            pending = "Window(Home).Property(FrameFixtureWidgetPending)"
+            wait_for("The test provider begins the uncached widget request",
+                     lambda: rpc("XBMC.GetInfoLabels", labels=[pending])[pending] == "1", timeout=25)
+            time.sleep(0.5)
             screenshot("home-poster-loading")
-            wait_for("The poster widget finishes loading", lambda: not rpc(
-                "XBMC.GetInfoBooleans", booleans=[loading])[loading])
+            wait_for("The poster provider finishes loading",
+                     lambda: rpc("XBMC.GetInfoLabels", labels=[pending])[pending] == "")
         wait_for("Cold-start recovery restores generated XML from stored profile widgets",
                  lambda: menu.is_file() and settings.is_file() and "Fixture shows" in settings.read_text(),
                  timeout=30)
