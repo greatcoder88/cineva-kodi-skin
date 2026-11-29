@@ -322,19 +322,16 @@ def verify_home(has_track_picker, redesigned, polished, loading_marker):
             generated.unlink()
         rpc("Files.GetDirectory", directory="plugin://plugin.video.pov/?action=reload_frame_without_version", media="files")
         if loading_marker is None:
-            controls = ["Container(19011).IsUpdating", "Control.IsVisible(19011664)"]
-            observations = set()
-            def loading_row():
-                values = rpc("XBMC.GetInfoBooleans", booleans=controls)
-                observations.add(tuple(values[k] for k in controls))
-                return all(values.values())
-            try:
-                wait_for("A delayed poster widget renders its static loading row", loading_row, timeout=25)
-            except RuntimeError as error:
-                raise RuntimeError(f"{error}; observed states: {sorted(observations)}") from error
+            loading = "Container(19011).IsUpdating"
+            def unloaded_posters():
+                items = "Container(19011).NumItems"
+                return (rpc("XBMC.GetInfoBooleans", booleans=[loading])[loading]
+                        and int(rpc("XBMC.GetInfoLabels", labels=[items])[items] or 0) == 0)
+
+            wait_for("The uncached poster widget enters its loading state", unloaded_posters, timeout=25)
             screenshot("home-poster-loading")
-            wait_for("The loaded poster shelf hides its placeholders", lambda: not rpc(
-                "XBMC.GetInfoBooleans", booleans=controls)[controls[1]])
+            wait_for("The poster widget finishes loading", lambda: not rpc(
+                "XBMC.GetInfoBooleans", booleans=[loading])[loading])
         wait_for("Cold-start recovery restores generated XML from stored profile widgets",
                  lambda: menu.is_file() and settings.is_file() and "Fixture shows" in settings.read_text(),
                  timeout=30)

@@ -993,11 +993,12 @@ def apply_video_cards(xml):
     ):
         definition = root.find(f"include[@name='WidgetList{kind}']/definition")
         spinner = definition.find("include[@content='BusyListSpinner']")
-        # The non-focusable overlay is clipped by the shelf viewport and shares
-        # the same dimensions and horizontal origin as the real cards.
-        skeleton = ET.Element("control", {"type": "group", "id": "$PARAM[list_id]664"})
-        set_fields(skeleton, {"width": "1920", "height": "0.01",
-                              "visible": "Container($PARAM[list_id]).IsUpdating + !Integer.IsGreater(Container($PARAM[list_id]).NumItems,0)"})
+        loading_name = f"Frame{kind}Loading"
+        placeholder_include = deepcopy(root.find("include[@name='BusyListSpinner']"))
+        placeholder_include.set("name", loading_name)
+        skeleton = placeholder_include.find("definition/control")
+        skeleton.remove(skeleton.find("control[@type='image']"))
+        set_fields(skeleton, {"left": "0", "width": "1920", "height": "1"})
         for x in range(72, 1920, pitch):
             card = ET.SubElement(skeleton, "control", {"type": "image"})
             set_fields(card, {"left": str(x), "top": "29", "width": str(card_width),
@@ -1005,8 +1006,8 @@ def apply_video_cards(xml):
             mask = "poster-big" if kind == "Poster" else "flixscape-widget"
             ET.SubElement(card, "texture", {"diffuse": f"masks/{mask}.png", "colordiffuse": "FF202C3E"}).text = "colors/white.png"
             ET.SubElement(card, "aspectratio", {"scalediffuse": "false"}).text = "stretch"
-        definition.insert(list(definition).index(spinner), skeleton)
-        definition.remove(spinner)
+        root.append(placeholder_include)
+        spinner.set("content", loading_name)
     category = root.find("include[@name='CategoryLabel']/definition/control")
     set_fields(category, {"left": "72", "top": "37", "height": "56"})
     for control in category.findall("control[@type='label']"):
